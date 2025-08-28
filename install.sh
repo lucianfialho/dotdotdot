@@ -1,100 +1,134 @@
 #!/bin/bash
 
-# dotdotdot Installation Script
-# Usage: curl -fsSL https://raw.githubusercontent.com/lucianfialho/.../main/install.sh | bash
+# dotdotdot Claude Code Plugin Installation Script
+# Usage: curl -fsSL https://raw.githubusercontent.com/lucianfialho/dotdotdot/main/install.sh | bash
 
 set -e
 
-BINARY_NAME="dotdotdot"
 REPO_URL="https://github.com/lucianfialho/dotdotdot"
-INSTALL_DIR="/usr/local/bin"
 
-echo "🚀 Installing dotdotdot..."
+echo "🚀 Installing dotdotdot Claude Code Plugin..."
 
-# Check if running as root for system-wide install
-if [[ $EUID -eq 0 ]]; then
-    INSTALL_DIR="/usr/local/bin"
-elif [[ -w "/usr/local/bin" ]]; then
-    INSTALL_DIR="/usr/local/bin"
+# Check if we're in a project directory
+if [[ ! -d ".git" ]]; then
+    echo "⚠️  Warning: Not in a git repository. Plugin will be installed globally."
+    INSTALL_GLOBAL=true
 else
-    # Fallback to user local bin
-    INSTALL_DIR="$HOME/.local/bin"
-    mkdir -p "$INSTALL_DIR"
-    
-    # Add to PATH if not already there
-    if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
-        echo "📝 Adding $INSTALL_DIR to PATH..."
-        
-        # Detect shell and add to appropriate config
-        if [[ "$SHELL" == *"zsh"* ]]; then
-            echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-            SHELL_CONFIG="~/.zshrc"
-        elif [[ "$SHELL" == *"bash"* ]]; then
-            echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
-            SHELL_CONFIG="~/.bashrc"
-        else
-            echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
-            SHELL_CONFIG="~/.profile"
-        fi
-        
-        echo "   Added PATH export to $SHELL_CONFIG"
-    fi
+    echo "📁 Installing plugin for current project: $(pwd)"
+    INSTALL_GLOBAL=false
 fi
 
-# Download dotdotdot binary
-echo "📥 Downloading dotdotdot..."
-TEMP_FILE="/tmp/dotdotdot"
+# Create plugin directory structure
+if [[ "$INSTALL_GLOBAL" == true ]]; then
+    PLUGIN_DIR="$HOME/.claude"
+    echo "📦 Installing globally to: $PLUGIN_DIR"
+else
+    PLUGIN_DIR="$(pwd)/.claude"
+    echo "📦 Installing locally to: $PLUGIN_DIR"
+fi
 
+mkdir -p "$PLUGIN_DIR/hooks"
+
+# Download plugin files
+echo "📥 Downloading plugin files..."
+
+TEMP_DIR="/tmp/dotdotdot-$$"
+mkdir -p "$TEMP_DIR"
+
+# Download hook scripts
 if command -v curl &> /dev/null; then
-    curl -fsSL "$REPO_URL/raw/main/dotdotdot" -o "$TEMP_FILE"
+    curl -fsSL "$REPO_URL/raw/main/.claude/hooks/dotdotdot-prompt.py" -o "$TEMP_DIR/dotdotdot-prompt.py"
+    curl -fsSL "$REPO_URL/raw/main/.claude/hooks/dotdotdot-action.py" -o "$TEMP_DIR/dotdotdot-action.py"
+    curl -fsSL "$REPO_URL/raw/main/.claude/settings.json" -o "$TEMP_DIR/settings.json"
 elif command -v wget &> /dev/null; then
-    wget -q "$REPO_URL/raw/main/dotdotdot" -O "$TEMP_FILE"
+    wget -q "$REPO_URL/raw/main/.claude/hooks/dotdotdot-prompt.py" -O "$TEMP_DIR/dotdotdot-prompt.py"
+    wget -q "$REPO_URL/raw/main/.claude/hooks/dotdotdot-action.py" -O "$TEMP_DIR/dotdotdot-action.py"
+    wget -q "$REPO_URL/raw/main/.claude/settings.json" -O "$TEMP_DIR/settings.json"
 else
     echo "❌ Neither curl nor wget found. Please install one of them."
     exit 1
 fi
 
-# Make executable and move to install directory
-chmod +x "$TEMP_FILE"
+# Install hook scripts
+echo "📋 Installing hook scripts..."
+cp "$TEMP_DIR/dotdotdot-prompt.py" "$PLUGIN_DIR/hooks/"
+cp "$TEMP_DIR/dotdotdot-action.py" "$PLUGIN_DIR/hooks/"
+chmod +x "$PLUGIN_DIR/hooks/"*.py
 
-# Install the binary
-if [[ -w "$INSTALL_DIR" ]]; then
-    mv "$TEMP_FILE" "$INSTALL_DIR/$BINARY_NAME"
+# Handle settings.json
+SETTINGS_FILE="$PLUGIN_DIR/settings.json"
+if [[ -f "$SETTINGS_FILE" ]]; then
+    echo "⚙️  Existing settings.json found. Merging hooks configuration..."
+    
+    # Backup existing settings
+    cp "$SETTINGS_FILE" "$SETTINGS_FILE.backup.$(date +%s)"
+    
+    # Simple merge - add hooks if not present
+    if ! grep -q '"hooks"' "$SETTINGS_FILE"; then
+        # Add hooks section to existing settings
+        python3 -c "
+import json
+import sys
+
+# Read existing settings
+with open('$SETTINGS_FILE', 'r') as f:
+    settings = json.load(f)
+
+# Read new hooks config
+with open('$TEMP_DIR/settings.json', 'r') as f:
+    new_config = json.load(f)
+
+# Merge hooks
+settings.update(new_config)
+
+# Write back
+with open('$SETTINGS_FILE', 'w') as f:
+    json.dump(settings, f, indent=2)
+"
+    else
+        echo "   ⚠️  Hooks section already exists. Please manually merge if needed."
+        echo "   📄 Backup saved as: $SETTINGS_FILE.backup.*"
+    fi
 else
-    echo "🔐 Installing to $INSTALL_DIR requires sudo permission..."
-    sudo mv "$TEMP_FILE" "$INSTALL_DIR/$BINARY_NAME"
+    echo "⚙️  Creating new settings.json..."
+    cp "$TEMP_DIR/settings.json" "$SETTINGS_FILE"
 fi
 
-echo "✅ dotdotdot installed to $INSTALL_DIR/$BINARY_NAME"
+# Cleanup
+rm -rf "$TEMP_DIR"
 
-# Create alias suggestions
 echo ""
-echo "🎉 dotdotdot installed successfully!"
+echo "✅ dotdotdot plugin installed successfully!"
 echo ""
-echo "📋 Quick start:"
-echo "   dotdotdot                    # 5 second countdown"
-echo "   dotdotdot --skiptime 10      # Custom time"
-echo "   dotdotdot --help             # Show all options"
+echo "🎯 Plugin Features:"
+echo "   • Auto-detects repetitive prompts (y, yes, ok, continue, etc.)"
+echo "   • Shows countdown before risky operations (git push, rm -r, etc.)"
+echo "   • Visual progress bars with colorful output"
+echo "   • Seamlessly integrated with Claude Code hooks"
 echo ""
-echo "💡 Pro tip - Add this alias to your shell config:"
-
-if [[ "$SHELL" == *"zsh"* ]]; then
-    SHELL_CONFIG="~/.zshrc"
-elif [[ "$SHELL" == *"bash"* ]]; then
-    SHELL_CONFIG="~/.bashrc"  
+echo "📋 How it works:"
+echo "   1. UserPromptSubmit: Detects short confirmation prompts"
+echo "   2. PreToolUse: Intercepts potentially risky commands"
+echo "   3. Shows 3-5 second countdown with progress bar"
+echo "   4. Automatically proceeds after countdown"
+echo ""
+echo "⚙️  Configuration:"
+echo "   Settings: $SETTINGS_FILE"
+echo "   Hook scripts: $PLUGIN_DIR/hooks/"
+echo ""
+echo "🔧 Customization:"
+echo "   Edit the Python scripts to adjust:"
+echo "   • Countdown duration"
+echo "   • Pattern matching rules"
+echo "   • Visual styling"
+echo "   • Auto-activation triggers"
+echo ""
+if [[ "$INSTALL_GLOBAL" == false ]]; then
+    echo "🏃 Next steps:"
+    echo "   Restart Claude Code in this project to activate the plugin"
 else
-    SHELL_CONFIG="~/.profile"
+    echo "🌍 Global installation complete!"
+    echo "   The plugin will be active in all Claude Code sessions"
 fi
-
-echo "   echo 'alias ...=dotdotdot' >> $SHELL_CONFIG"
-echo "   source $SHELL_CONFIG"
-echo ""
-echo "   Then use: ... --skiptime 5"
-echo ""
-echo "🚀 Available commands:"
-echo "   • dotdotdot --skiptime 5     # Custom countdown time"
-echo "   • dotdotdot --message \"Hi\"   # Custom message"
-echo "   • dotdotdot --auto           # Only runs if Claude Code detected"
-echo "   • dotdotdot --help           # Show help"
 echo ""
 echo "📖 For more info: https://github.com/lucianfialho/dotdotdot"
