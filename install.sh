@@ -6,7 +6,7 @@
 set -e
 
 BINARY_NAME="dotdotdot"
-REPO_URL="https://github.com/lucianfialho/..."
+REPO_URL="https://github.com/lucianfialho/dotdotdot"
 INSTALL_DIR="/usr/local/bin"
 
 echo "🚀 Installing dotdotdot..."
@@ -97,4 +97,4 @@ echo "   • dotdotdot --message \"Hi\"   # Custom message"
 echo "   • dotdotdot --auto           # Only runs if Claude Code detected"
 echo "   • dotdotdot --help           # Show help"
 echo ""
-echo "📖 For more info: https://github.com/lucianfialho/..."
+echo "📖 For more info: https://github.com/lucianfialho/dotdotdot"

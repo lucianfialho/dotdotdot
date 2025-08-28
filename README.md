@@ -9,14 +9,14 @@ A universal command-line tool that works across all shells (bash, zsh, fish) for
 ### One-Line Installation
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lucianfialho/.../main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lucianfialho/dotdotdot/main/install.sh | bash
 ```
 
 ### Manual Installation 
 
 ```bash
 # Download and install
-curl -fsSL https://raw.githubusercontent.com/lucianfialho/.../main/dotdotdot -o /usr/local/bin/dotdotdot
+curl -fsSL https://raw.githubusercontent.com/lucianfialho/dotdotdot/main/dotdotdot -o /usr/local/bin/dotdotdot
 chmod +x /usr/local/bin/dotdotdot
 
 # Optional: Create alias
